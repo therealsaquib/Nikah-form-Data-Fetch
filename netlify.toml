@@ -1,0 +1,17 @@
+[build]
+  command = "python3 build.py || python build.py"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/api/fetch-sheet"
+  to = "/.netlify/functions/fetch-sheet"
+  status = 200
+
+[[redirects]]
+  from = "/print"
+  to = "/print.html"
+  status = 200

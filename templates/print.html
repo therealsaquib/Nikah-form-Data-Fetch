@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Marriage Proposal Form - Print</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="print-page-body">
+  <!-- Print Navigation Toolbar (hidden when printing via @media print) -->
+  <div class="print-toolbar no-print">
+    <div class="print-toolbar-group">
+      <a href="{{ url_for('index') }}" class="btn btn-outline btn-sm">&larr; Back to Records</a>
+      <strong id="print-toolbar-title">
+        {% if is_batch %}
+          Batch Print Preview ({{ profiles|length }} Proposals, A4)
+        {% else %}
+          Marriage Proposal Print Preview (A4)
+        {% endif %}
+      </strong>
+      <span id="fit-status-pill" class="fit-status-pill">Checking fit...</span>
+    </div>
+    <div class="print-toolbar-group">
+      <button id="btn-toggle-options" class="btn btn-outline btn-sm" type="button">
+        &#9881; Options
+      </button>
+      <button id="btn-print-now" class="btn btn-primary" type="button" onclick="window.print()">
+        &#128424; Print {% if is_batch %}All ({{ profiles|length }}){% else %}Proposal{% endif %}
+      </button>
+    </div>
+  </div>
+
+  {% if error %}
+    <div class="container" style="margin-top: 24px;">
+      <div class="alert alert-error">{{ error }}</div>
+      <p style="margin-top: 12px;">
+        <a href="{{ url_for('index') }}" class="btn btn-outline">Return to Records</a>
+      </p>
+    </div>
+  {% else %}
+    <!-- Hidden 281mm ruler to convert exact CSS A4 printable height to pixels -->
+    <div id="a4-height-probe" class="a4-height-probe no-print" aria-hidden="true"></div>
+
+    <div class="print-workspace">
+      <!-- Print Options Panel (hidden when printing) -->
+      <aside id="print-options-panel" class="print-options-panel no-print">
+        <div class="options-panel-header">
+          <div>
+            <h2>Print Options</h2>
+            <p id="options-save-status" class="options-save-status">Defaults loaded from config.json</p>
+          </div>
+          <button id="btn-reset-print-opts" class="btn btn-outline btn-sm" type="button">
+            Reset all
+          </button>
+        </div>
+
+        <div class="options-block">
+          <h3 class="options-block-title">Display &amp; Privacy Toggles</h3>
+          <label class="option-toggle-row">
+            <input type="checkbox" id="opt-print-photo" />
+            <span>Print photo</span>
+          </label>
+          <label class="option-toggle-row">
+            <input type="checkbox" id="opt-hide-contact" />
+            <span>Hide contact details <small>(phone/email/address)</small></span>
+          </label>
+          <label class="option-toggle-row">
+            <input type="checkbox" id="opt-hide-income" />
+            <span>Hide family / monthly income</span>
+          </label>
+        </div>
+
+        <div class="options-block">
+          <h3 class="options-block-title">Sections &amp; Filled Fields</h3>
+          <div id="options-sections-tree" class="options-sections-tree"></div>
+        </div>
+      </aside>
+
+      <!-- Live A4 Preview Sheet(s) -->
+      <div class="print-sheet-wrapper">
+        {% for profile in profiles %}
+          <article
+            class="a4-proposal {% if not loop.last %}batch-page-break{% endif %}"
+            data-row-id="{{ profile.row_id }}"
+          >
+            <div class="cert-outer-border">
+              <div class="cert-inner-border">
+                <div class="proposal-main-content">
+                  <!-- Top Header & Single Top-Right Passport Photo Box -->
+                  <div class="cert-top-section">
+                    <div class="cert-heading-block">
+                      {% if config.logo_data %}
+                        <img src="{{ config.logo_data }}" alt="Organisation Logo" class="cert-logo" />
+                      {% endif %}
+                      <p class="cert-bismillah">{{ config.header_text or 'Bismillah ir-Rahman ir-Rahim' }}</p>
+                      {% if config.org_name %}
+                        <p class="cert-org-name">{{ config.org_name }}</p>
+                      {% endif %}
+                      <h1 class="cert-title">Marriage Proposal Form</h1>
+                      <p class="proposal-subtitle gender-subtitle-{{ profile.gender|lower }}">
+                        {{ profile.subtitle }}
+                      </p>
+                    </div>
+
+                    <!-- Single Top-Right Passport Photo Box (35mm x 45mm) -->
+                    <div class="cert-photos-group" data-photo-wrapper>
+                      <div class="cert-photo-slot" data-row-id="{{ profile.row_id }}" data-slot-index="0">
+                        <div class="cert-photo-box" id="photo-box-{{ profile.row_id }}-0">
+                          {% if profile.photo.thumbnail_url %}
+                            <img
+                              id="photo-img-{{ profile.row_id }}-0"
+                              src="{{ profile.photo.thumbnail_url }}"
+                              alt="Candidate Photo"
+                            />
+                            <span class="photo-placeholder-text hidden" id="photo-placeholder-{{ profile.row_id }}-0">
+                              Photo<br />(35 &times; 45 mm)
+                            </span>
+                          {% else %}
+                            <img id="photo-img-{{ profile.row_id }}-0" class="hidden" alt="Candidate Photo" />
+                            <span class="photo-placeholder-text" id="photo-placeholder-{{ profile.row_id }}-0">
+                              Photo<br />(35 &times; 45 mm)
+                            </span>
+                          {% endif %}
+                        </div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          class="hidden manual-photo-input"
+                          id="manual-photo-input-{{ profile.row_id }}-0"
+                          data-row-id="{{ profile.row_id }}"
+                        />
+                        <button
+                          type="button"
+                          class="btn btn-outline btn-sm cert-upload-btn no-print"
+                          data-row-id="{{ profile.row_id }}"
+                        >
+                          Upload photo
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Grouped Proposal Sections (Only populated sections & filled fields) -->
+                  <div class="proposal-sections-list">
+                    {% for section in profile.sections %}
+                      <section class="proposal-section" data-section-key="{{ section.key }}">
+                        <h2 class="proposal-section-title">{{ section.title }}</h2>
+                        <div class="proposal-fields-grid">
+                          {% for field in section.fields %}
+                            <div
+                              class="proposal-field {% if field.is_long %}field-full{% endif %}"
+                              data-section-key="{{ section.key }}"
+                              data-field-key="{{ field.key }}"
+                              data-is-contact="{{ 'true' if field.is_contact else 'false' }}"
+                              data-is-income="{{ 'true' if field.is_income else 'false' }}"
+                            >
+                              <span class="proposal-field-label" dir="auto">{{ field.label }}</span>
+                              <span class="proposal-field-value {% if field.is_long %}value-clamped{% endif %}" dir="auto">{{ field.value }}</span>
+                            </div>
+                          {% endfor %}
+                        </div>
+                      </section>
+                    {% endfor %}
+                  </div>
+                </div>
+
+                <!-- Simple Footer with Signature Line & Date -->
+                <footer class="proposal-footer">
+                  <div class="proposal-footer-meta">
+                    <span>Record #{{ profile.row_id + 1 }}{% if config.org_name %} &bull; {{ config.org_name }}{% endif %}</span>
+                    <span>Date: {{ printed_date }}</span>
+                  </div>
+                  <div class="proposal-footer-sig">
+                    <span class="proposal-sig-line">Signature</span>
+                  </div>
+                </footer>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    </div>
+
+    <script id="print-bootstrap" type="application/json">{{ {"initialDefaults": config.print_defaults, "profilesData": profiles} | tojson }}</script>
+    <script src="{{ url_for('static', filename='print.js') }}"></script>
+    <script>
+      (function () {
+        const boot = JSON.parse(document.getElementById("print-bootstrap").textContent);
+        window.initProposalPrintPage(boot);
+      })();
+    </script>
+  {% endif %}
+</body>
+</html>
